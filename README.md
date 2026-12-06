@@ -51,33 +51,10 @@ for (int y = 0; y < nHeight; y++)
 BMP는 픽셀이 행 단위로 연속 배치되므로, 읽기 단위를 가로 한 줄로 바꿔 한 줄 전체를 `ReadFile()` 1회로 받음.
 
 한 줄 크기의 버퍼 (`nStoredLine`은 BMP의 4바이트 행 정렬 규격, `nRemainder`는 줄 끝 패딩 크기)
-```cpp
-RGBstruct *rgb24 = new RGBstruct[m_nWidth];
-int nStoredLine = (m_nWidth * 3 + 3) & ~3;
-int nRemainder = nStoredLine - (m_nWidth * 3);      //int nRemainder = 4 + (m_nWidth%4) - 4;
-```
-[`CBMP.cpp` L116-118 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/CBMP.cpp#L116-L118)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/CBMP.cpp#L116-L118
 
 `ReadFile()`을 픽셀 루프 밖으로 옮기고 읽기 크기를 `3 * m_nWidth`로 지정
-```cpp
-for (int y = 0; y < nHeight; y++)
-{
-    if (!ReadFile(hfile, rgb24, 3 * m_nWidth, &actualRead, NULL))
-    {
-        // ...
-    }
-    for (int x = 0; x < m_nWidth; x++)
-    {
-        // ...
-    }
-    nDestY += nDeltaY;
-    if (!ReadFile(hfile, temp, nRemainder, &actualRead, NULL))
-    {
-        // ...
-    }
-}
-```
-[`CBMP.cpp` L133-154 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/CBMP.cpp#L133-L154)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/CBMP.cpp#L133-L154
 
 - 결과
 
@@ -116,77 +93,23 @@ GameObject                      // 위치, 생존 여부, 스프라이트, 프�
 
 `ExecutePattern()`과 `TakeDamage()`를 순수 가상으로 선언해, 적을 추가하면 두 함수를 반드시 구현해야 함.
 구현을 빠뜨리면 컴파일 단계에서 잡힘.
-```cpp
-class Enemy : public GameObject
-{
-public:
-    Enemy() = default;
-    ~Enemy() = default;
-    virtual void Initialize(bool isLive, Sprite* pSprite, int x, int y, int currentFrame, int frameInterval, int moveInterval);
-    virtual void Draw(LPDIRECTDRAWSURFACE7 lpSurface);
-    virtual void ExecutePattern() = 0;
-    virtual void TakeDamage(int value) = 0;
-    virtual void Kill();
-protected:
-    void SetExplosionEffect();
-    int m_Hp;
-    int m_MaxHp;
-    int m_MoveInterval;
-    float m_Dir;
-    system_clock::time_point m_LastMoveTime;
-};
-```
-[`Enemy.h` L5-22 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/Enemy.h#L5-L22)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/Enemy.h#L5-L22
 
 **2. 메인 루프에 타입 분기 없음**
 
 메인 루프는 구체 타입을 모른 채 같은 호출만 함. 적 종류가 늘어도 이 루프는 수정하지 않음.
-```cpp
-for (i = 0; i < enemies.size(); i++)
-{
-    enemies[i]->ExecutePattern();
-    enemies[i]->Draw(g_IpSecondarySurface);
-}
-```
-[`Gamemain.cpp` L139-143 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/Gamemain.cpp#L139-L143)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/Gamemain.cpp#L139-L143
 
 **3. 사망 시 부수 효과를 `Kill()` 오버라이드로 각 클래스가 소유**
 
 "죽었을 때 무슨 일이 일어나는가"를 각 클래스 안에 두고, 공통 처리(폭발 이펙트)는 부모를 호출해 재사용함.
-```cpp
-void Enemy::Kill()
-{
-    SetExplosionEffect();
-    GameObject::Kill();
-}
-```
-[`Enemy.cpp` L14-18 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/Enemy.cpp#L14-L18)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/Enemy.cpp#L14-L18
 
 **4. 패턴 함수를 감추고 진입점 단일화**
 
 `Boss`는 패턴 3종을 `private`으로 두고 `SetPattern(order)` 하나만 `protected`로 공개함.
 하위 보스는 자기 패턴 번호만 지정하므로 `ExecutePattern()` 구현이 한 줄로 끝남.
-```cpp
-class Boss : public Enemy
-{
-public:
-    bool GetEntryStatus() const;
-    void Draw(LPDIRECTDRAWSURFACE7 lpSurface) override;
-protected:
-    void Initialize(bool isLive, Sprite* pSprite, int x, int y, int currentFrame, int frameInterval, int moveInterval);
-    void SetPattern(int order);
-    bool m_IsEntry;
-private:
-    void FirstPattern();
-    void SecondPattern();
-    void LastPattern();
-    bool m_CanSkill;
-    bool m_IsSecondAttacking;
-    system_clock::time_point m_TeleportTime;
-    system_clock::time_point m_SkillTime;
-};
-```
-[`Boss.h` L4-21 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/Boss.h#L4-L21)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/Boss.h#L4-L21
 
 | 항목 | 구조 |
 |---|---|
@@ -202,67 +125,17 @@ private:
 **패턴 1 — 상하 이동 + 확산탄**
 
 화면 오른쪽으로 등장한 뒤 위아래로 왕복하며, 일정 간격으로 세 방향 탄을 발사함.
-```cpp
-void Boss::FirstPattern()
-{
-    if (m_IsEntry)
-    {
-        // ...
-    }
-    else
-    {
-        // ...
-    }
-}
-```
-[`Boss.cpp` L23-66 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/Boss.cpp#L23-L66)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/Boss.cpp#L23-L66
 
 **패턴 2 — 순간이동 + 광역 빔**
 
 2초마다 정해진 높이 3곳 중 하나로 순간이동하고, 1초 예고 후 가로 빔을 발사함.
-```cpp
-void Boss::SecondPattern()
-{
-    m_IsEntry = false;
-    m_X = 1000;
-    if (!m_CanSkill)
-    {
-        // ...
-    }
-    else
-    {
-        // ...
-    }
-}
-```
-[`Boss.cpp` L68-106 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/Boss.cpp#L68-L106)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/Boss.cpp#L68-L106
 
 **패턴 3 — 무작위 낙하탄**
 
 화면 위의 무작위 x 위치에서 탄이 떨어짐.
-```cpp
-void Boss::LastPattern()
-{
-    m_IsEntry = false;
-    m_X = 1200;
-    m_Y = 384;
-    m_CurrentFrame = 4;
-
-    for (int i = 0; i < MAX_LASTBOSS_XMISSILES; i++)
-    {
-        if (!lastBossMissiles[i].IsLive())
-        {
-            if (rand() % 2 == 0)
-            {
-                lastBossMissiles[i].InitCurFrame(0);
-                lastBossMissiles[i].Revive();
-                lastBossMissiles[i].SetXY(rand() % SCREEN_WIDTH, 0);
-            }
-        }
-    }
-}
-```
-[`Boss.cpp` L108-127 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/Boss.cpp#L108-L127)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/Boss.cpp#L108-L127
 
 <sub>[↑ 목차](#toc)</sub>
 
@@ -270,7 +143,7 @@ void Boss::LastPattern()
 
 `Timer`를 정적 클래스로 두고, 각 객체가 마지막 실행 시각을 `time_point`로 따로 가짐.
 `Elapsed()`가 경과 판정과 기준 시각 갱신을 함께 처리해, 호출부는 쿨타임을 한 줄로 표현함.
-[`Timer.cpp` L27-38 ↗](https://github.com/hyeon0316/Dragonball_Shooting/blob/main/Shoting/Timer.cpp#L27-L38)
+https://github.com/hyeon0316/Dragonball_Shooting/blob/c49d207f6a109c9fe436d1f4084d5adcf6fe9cd0/Shoting/Timer.cpp#L27-L38
 
 ```cpp
 // 플레이어 연사 간격 240ms
